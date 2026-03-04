@@ -1,5 +1,5 @@
 from abc import ABCMeta
-from types import NoneType
+from types import NoneType, GenericAlias
 from typing import Union, get_type_hints, Any
 try:
     from typing import get_args, get_origin
@@ -10,7 +10,7 @@ except ImportError:
 def _value(field_type, value):
         if value is None or value == "none":
             return None
-        if issubclass(field_type, Loadable):
+        if (not isinstance(field_type, GenericAlias)) and issubclass(field_type, Loadable):
             return field_type(value)
         if field_type is Any:
             return value
@@ -41,7 +41,7 @@ class Loadable(metaclass=ABCMeta):
 
     def __str__(self):
         kv = [
-            f"{n}={repr(getattr(self, n))}\n" 
+            f"{n}={repr(getattr(self, n))}\n"
             for n in dir(self)
             if not n.startswith('_') and n not in ['from_dict']
         ]
