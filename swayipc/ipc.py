@@ -8,7 +8,7 @@ Payload structure
     Where,
         <magic-string>   = "i3-ipc"
         <payload-length> = 32-bit integer in native byte order
-        <payload-type>   = 32-bit integer in native byte order 
+        <payload-type>   = 32-bit integer in native byte order
         <payload>        = The bytes containing the payload
 
 """
@@ -24,7 +24,8 @@ from .loadable import Loadable
 
 SCRATCHPAD_OUTPUT_NAME = "__i3_scratch"
 PAYLOAD_MAGIC_STRING:Final = b"i3-ipc"
-SWAY_SOCK_ENV_VAR:Final = 'I3SOCK'
+I3_SOCK_ENV_VAR:Final = 'I3SOCK'
+SWAY_SOCK_ENV_VAR:Final = 'SWAYSOCK'
 RESPONSE_BUFFER_SIZE:Final = 1024 * 100
 EVT_OFFSET = 0x80000000
 
@@ -53,14 +54,14 @@ class MessageType(enum.Enum):
     EVT_TICK = EVT_OFFSET | 7
     EVT_BAR_STATE = EVT_OFFSET | 14
     EVT_INPUT = EVT_OFFSET | 15
-     
+
     def is_event(self) -> bool:
         return self.value >= EVT_OFFSET
-    
+
     @classmethod
     def all_events(cls) -> list['MessageType']:
         return [x for x in cls if x.is_event()]
-    
+
     def subfield(self:'MessageType') -> str|None:
         return {
             self.EVT_WORKSPACE: 'workspace',
@@ -80,9 +81,12 @@ class MessageType(enum.Enum):
 ## ---------------------
 
 def get_socket_location() -> str:
-    """Obtain the Sway socket location via the I3SOCK environment variable."""
+    """Obtain the IPC socket location via the SWAYSOCK or I3SOCK environment variable."""
     if SWAY_SOCK_ENV_VAR in os.environ:
         return os.environ[SWAY_SOCK_ENV_VAR]
+    # Fallback to I3SOCK for compatibility
+    if I3_SOCK_ENV_VAR in os.environ:
+        return os.environ[I3_SOCK_ENV_VAR]
     raise ValueError('No default socket location available. Is Sway installed and running?')
 
 def get_ipc_socket(socket_location:Optional[str]=None) -> socket.socket:
@@ -160,7 +164,7 @@ class BarConfig(SwayObject):
     bar_height:int
     status_padding:int
     status_edge_padding:int
- 
+
 class Version(SwayObject):
     major:int
     minor:int
@@ -185,7 +189,7 @@ class LibInput(SwayObject):
     dwt:Optional[str]
     dwtp:Optional[str]
     calibration_matrix:Optional[list]
- 
+
 class Input(SwayObject):
     identifier:str
     name:str
@@ -199,7 +203,7 @@ class Input(SwayObject):
     libinput:Optional[LibInput]
     repeat_delay:Optional[float]
     repeat_rate:Optional[float]
- 
+
 class Seat(SwayObject):
     name:str
     capabilities:int
@@ -208,7 +212,7 @@ class Seat(SwayObject):
 
 class X11Window(SwayObject):
     title:str
-    class_:str 
+    class_:str
     instance:Any
     window_role:Any
     window_type:Any
@@ -296,7 +300,7 @@ class Node(SwayObject, metaclass=ABCMeta):
     sticky:bool
     nodes:list
     floating_nodes:list
-    
+
     def __new__(cls, data:dict) -> Self:
         if cls is Node:
             node_type = data.get('type')
@@ -363,7 +367,7 @@ class ContainerNode(Node):
 def run_command(command:str) -> list[CommandResult]:
     """Run a Sway command, or series of commands delimited by comma or semiolon."""
     result = send_ipc_message(
-        MessageType.RUN_COMMAND, 
+        MessageType.RUN_COMMAND,
         command
     )
     return [CommandResult(r) for r in result]
@@ -410,7 +414,7 @@ def get_bar_config(bar_id:str) -> BarConfig:...
 def get_bar_config(bar_id:Optional[str]=None) -> Any:
     """
     Get bar config information.
-    
+
     If the `bar_id` is not specified, it will return a list of bar IDs.
     Otherwise, it will return the full bar config.
     """
@@ -451,7 +455,7 @@ def get_inputs() -> list[Input]:
 def get_seats() -> list[Seat]:
     """Get a list of all seats."""
     return [
-        Seat(op) 
+        Seat(op)
         for op in send_ipc_message(MessageType.GET_SEATS)
     ]
 
